@@ -1,12 +1,11 @@
 import { writable } from "svelte/store";
 
 const getApiEndpoint = () => {
-    if (typeof window !== 'undefined' && window.location.hostname !== 'localhost') {
-        const protocol = window.location.protocol;
-        const hostname = window.location.hostname;
-        return `${protocol}//${hostname}:8080/query-stream`;
+    if (typeof window !== 'undefined') {
+        const apiUrl = '/api/query-stream';
+        return apiUrl;
     }
-    return "http://localhost:8080/query-stream";
+    return "/api/query-stream";
 };
 
 const API_ENDPOINT = getApiEndpoint();

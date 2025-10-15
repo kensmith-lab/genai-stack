@@ -1,12 +1,11 @@
 import { writable } from "svelte/store";
 
 const getApiEndpoint = () => {
-    if (typeof window !== 'undefined' && window.location.hostname !== 'localhost') {
-        const protocol = window.location.protocol;
-        const hostname = window.location.hostname;
-        return `${protocol}//${hostname}:8080/generate-ticket`;
+    if (typeof window !== 'undefined') {
+        const apiUrl = '/api/generate-ticket';
+        return apiUrl;
     }
-    return "http://localhost:8080/generate-ticket";
+    return "/api/generate-ticket";
 };
 
 const API_ENDPOINT = getApiEndpoint();
