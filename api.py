@@ -25,12 +25,12 @@ import json
 
 load_dotenv(".env")
 
-url = os.getenv("NEO4J_URI")
-username = os.getenv("NEO4J_USERNAME")
-password = os.getenv("NEO4J_PASSWORD")
-ollama_base_url = os.getenv("OLLAMA_BASE_URL")
-embedding_model_name = os.getenv("EMBEDDING_MODEL")
-llm_name = os.getenv("LLM")
+url = os.getenv("NEO4J_URI", "neo4j://localhost:7687")
+username = os.getenv("NEO4J_USERNAME", "neo4j")
+password = os.getenv("NEO4J_PASSWORD", "password")
+ollama_base_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+embedding_model_name = os.getenv("EMBEDDING_MODEL", "sentence_transformer")
+llm_name = os.getenv("LLM", "llama2")
 # Remapping for Langchain Neo4j integration
 os.environ["NEO4J_URL"] = url
 
@@ -41,19 +41,29 @@ embeddings, dimension = load_embedding_model(
 )
 
 # if Neo4j is local, you can go to http://localhost:7474/ to browse the database
-neo4j_graph = Neo4jGraph(
-    url=url, username=username, password=password, refresh_schema=False
-)
-create_vector_index(neo4j_graph)
+neo4j_graph = None
+rag_chain = None
+
+try:
+    neo4j_graph = Neo4jGraph(
+        url=url, username=username, password=password, refresh_schema=False
+    )
+    create_vector_index(neo4j_graph)
+    print("✓ Successfully connected to Neo4j database")
+except Exception as e:
+    print(f"⚠ Warning: Could not connect to Neo4j database: {e}")
+    print("⚠ RAG features will be disabled. Only LLM-only mode will be available.")
 
 llm = load_llm(
     llm_name, logger=BaseLogger(), config={"ollama_base_url": ollama_base_url}
 )
 
 llm_chain = configure_llm_only_chain(llm)
-rag_chain = configure_qa_rag_chain(
-    llm, embeddings, embeddings_store_url=url, username=username, password=password
-)
+
+if neo4j_graph:
+    rag_chain = configure_qa_rag_chain(
+        llm, embeddings, embeddings_store_url=url, username=username, password=password
+    )
 
 
 class QueueCallback(BaseCallbackHandler):
@@ -123,7 +133,13 @@ class BaseTicket(BaseModel):
 def qstream(question: Question = Depends()):
     output_function = llm_chain
     if question.rag:
-        output_function = rag_chain
+        if rag_chain:
+            output_function = rag_chain
+        else:
+            def generate_error():
+                yield json.dumps({"init": True, "model": llm_name})
+                yield json.dumps({"token": "Error: RAG mode is not available. Neo4j database is not connected. Please use LLM-only mode."})
+            return EventSourceResponse(generate_error(), media_type="text/event-stream")
 
     q = Queue()
 
@@ -142,7 +158,10 @@ def qstream(question: Question = Depends()):
 async def ask(question: Question = Depends()):
     output_function = llm_chain
     if question.rag:
-        output_function = rag_chain
+        if rag_chain:
+            output_function = rag_chain
+        else:
+            return {"result": "Error: RAG mode is not available. Neo4j database is not connected. Please use LLM-only mode.", "model": llm_name}
     result = output_function.invoke(question.text)
 
     return {"result": result["answer"], "model": llm_name}
@@ -150,6 +169,9 @@ async def ask(question: Question = Depends()):
 
 @app.get("/generate-ticket")
 async def generate_ticket_api(question: BaseTicket = Depends()):
+    if not neo4j_graph:
+        return {"result": {"title": "Error", "text": "Ticket generation is not available. Neo4j database is not connected."}, "model": llm_name}
+    
     new_title, new_question = generate_ticket(
         neo4j_graph=neo4j_graph,
         llm_chain=llm_chain,

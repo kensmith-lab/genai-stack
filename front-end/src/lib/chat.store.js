@@ -4,9 +4,9 @@ const getApiEndpoint = () => {
     if (typeof window !== 'undefined' && window.location.hostname !== 'localhost') {
         const protocol = window.location.protocol;
         const hostname = window.location.hostname;
-        return `${protocol}//${hostname}:8504/query-stream`;
+        return `${protocol}//${hostname}:8080/query-stream`;
     }
-    return "http://localhost:8504/query-stream";
+    return "http://localhost:8080/query-stream";
 };
 
 const API_ENDPOINT = getApiEndpoint();

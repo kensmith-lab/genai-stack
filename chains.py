@@ -52,8 +52,11 @@ def load_embedding_model(embedding_model_name: str, logger=BaseLogger(), config=
         dimension = 768
         logger.info("Embedding: Using Google Generative AI Embeddings")
     else:
+        import os
+        cache_dir = os.path.join(os.getcwd(), "embedding_model")
+        os.makedirs(cache_dir, exist_ok=True)
         embeddings = HuggingFaceEmbeddings(
-            model_name="all-MiniLM-L6-v2", cache_folder="/embedding_model"
+            model_name="all-MiniLM-L6-v2", cache_folder=cache_dir
         )
         dimension = 384
         logger.info("Embedding: Using SentenceTransformer")
