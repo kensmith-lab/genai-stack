@@ -1,6 +1,15 @@
 import { writable } from "svelte/store";
 
-const API_ENDPOINT = "http://localhost:8504/query-stream";
+const getApiEndpoint = () => {
+    if (typeof window !== 'undefined' && window.location.hostname !== 'localhost') {
+        const protocol = window.location.protocol;
+        const hostname = window.location.hostname;
+        return `${protocol}//${hostname}:8504/query-stream`;
+    }
+    return "http://localhost:8504/query-stream";
+};
+
+const API_ENDPOINT = getApiEndpoint();
 
 export const chatStates = {
     IDLE: "idle",
