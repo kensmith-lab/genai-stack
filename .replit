@@ -58,3 +58,7 @@ exposeLocalhost = true
 [[ports]]
 localPort = 33705
 externalPort = 3000
+
+[deployment]
+deploymentTarget = "autoscale"
+run = ["bash", "-c", "uvicorn api:app --host localhost --port 8080 & cd front-end && npm run dev"]
